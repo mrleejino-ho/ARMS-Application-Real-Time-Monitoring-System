@@ -17,6 +17,7 @@ import {
 
 import { supabase } from "../services/supabase";
 import { useAuth } from "../contexts/AuthContext";
+import { SCHOOL_CLASS_CATALOG } from "../data/schoolClassCatalog";
 
 export default function Classes() {
   const { user, profile } = useAuth();
@@ -25,7 +26,12 @@ export default function Classes() {
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [sectionFilter, setSectionFilter] = useState("all");
+  const [subjectFilter, setSubjectFilter] = useState("all");
+  const [catalogGradeFilter, setCatalogGradeFilter] = useState("all");
+  const [catalogSearch, setCatalogSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
+  const [createPreset, setCreatePreset] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
 
   const [selectedClass, setSelectedClass] = useState(null);
@@ -110,6 +116,11 @@ export default function Classes() {
     setSelectedClass(null);
   }
 
+  function openCreateClass(preset = null) {
+    setCreatePreset(preset);
+    setShowModal(true);
+  }
+
   useEffect(() => {
     loadClasses();
   }, [user, profile]);
@@ -122,8 +133,30 @@ export default function Classes() {
       ${item.room || ""}
     `.toLowerCase();
 
-    return text.includes(search.toLowerCase());
+    const matchesSearch = text.includes(search.toLowerCase());
+    const matchesSection =
+      sectionFilter === "all" ||
+      item.section === sectionFilter;
+    const matchesSubject =
+      subjectFilter === "all" ||
+      item.subject === subjectFilter;
+
+    return matchesSearch && matchesSection && matchesSubject;
   });
+
+  const sections = [...new Set(classes.map((item) => item.section).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  const subjects = [...new Set(classes.map((item) => item.subject).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  const filteredCatalog = SCHOOL_CLASS_CATALOG.filter((item) => {
+    const text = `${item.gradeLevel} ${item.strand} ${item.name} ${item.subjects.join(" ")}`.toLowerCase();
+    return (
+      (catalogGradeFilter === "all" ||
+        item.gradeLevel === Number(catalogGradeFilter)) &&
+      text.includes(catalogSearch.toLowerCase())
+    );
+  });
+  const catalogGrades = [...new Set(SCHOOL_CLASS_CATALOG.map((item) => item.gradeLevel))];
 
   return (
     <div className="space-y-8">
@@ -140,15 +173,14 @@ export default function Classes() {
             </h1>
 
             <p className="mt-2 max-w-2xl text-sm text-neutral-400">
-              Create and manage your Grade 11 STEM
-              classes and classroom monitoring
-              sessions.
+              Browse school sections and subjects, then manage your classroom
+              monitoring classes.
             </p>
           </div>
 
           <button
             type="button"
-            onClick={() => setShowModal(true)}
+            onClick={() => openCreateClass()}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-neutral-200"
           >
             <Plus size={18} />
@@ -167,21 +199,47 @@ export default function Classes() {
 
       {/* Toolbar */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search
-            size={18}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500"
-          />
+        <div className="grid w-full gap-3 md:grid-cols-3">
+          <div className="relative">
+            <Search
+              size={18}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500"
+            />
 
-          <input
-            type="text"
-            value={search}
-            onChange={(event) =>
-              setSearch(event.target.value)
-            }
-            placeholder="Search classes..."
-            className="w-full rounded-xl border border-neutral-800 bg-neutral-900 py-3 pl-10 pr-4 text-sm text-white outline-none placeholder:text-neutral-600 focus:border-neutral-600"
-          />
+            <input
+              type="text"
+              value={search}
+              onChange={(event) =>
+                setSearch(event.target.value)
+              }
+              placeholder="Search sections or subjects..."
+              className="w-full rounded-xl border border-neutral-800 bg-neutral-900 py-3 pl-10 pr-4 text-sm text-white outline-none placeholder:text-neutral-600 focus:border-neutral-600"
+            />
+          </div>
+
+          <select
+            value={sectionFilter}
+            onChange={(event) => setSectionFilter(event.target.value)}
+            className="input"
+            aria-label="Filter by section"
+          >
+            <option value="all">All Sections</option>
+            {sections.map((section) => (
+              <option key={section} value={section}>{section}</option>
+            ))}
+          </select>
+
+          <select
+            value={subjectFilter}
+            onChange={(event) => setSubjectFilter(event.target.value)}
+            className="input"
+            aria-label="Filter by subject"
+          >
+            <option value="all">All Subjects</option>
+            {subjects.map((subject) => (
+              <option key={subject} value={subject}>{subject}</option>
+            ))}
+          </select>
         </div>
 
         <div className="text-sm text-neutral-500">
@@ -192,13 +250,109 @@ export default function Classes() {
         </div>
       </section>
 
+      <section className="space-y-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h2 className="text-xl font-bold tracking-tight">
+              School Section & Subject Catalog
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-neutral-500">
+              Browse the supplied Grade 7-12 section and subject list. Choose a subject to create its class record.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:w-[min(100%,32rem)]">
+            <select
+              value={catalogGradeFilter}
+              onChange={(event) => setCatalogGradeFilter(event.target.value)}
+              className="input"
+              aria-label="Filter catalog by grade"
+            >
+              <option value="all">All Grade Levels</option>
+              {catalogGrades.map((grade) => (
+                <option key={grade} value={grade}>Grade {grade}</option>
+              ))}
+            </select>
+            <input
+              type="search"
+              value={catalogSearch}
+              onChange={(event) => setCatalogSearch(event.target.value)}
+              placeholder="Search sections or subjects..."
+              className="input"
+              aria-label="Search school catalog"
+            />
+          </div>
+        </div>
+
+        {filteredCatalog.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500">
+            No sections or subjects match your search.
+          </p>
+        ) : (
+          catalogGrades
+            .filter((grade) =>
+              filteredCatalog.some((item) => item.gradeLevel === grade)
+            )
+            .map((grade) => (
+              <div key={grade} className="space-y-3">
+                <h3 className="text-lg font-semibold">Grade {grade}</h3>
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {filteredCatalog
+                    .filter((item) => item.gradeLevel === grade)
+                    .map((item) => (
+                      <article
+                        key={item.id}
+                        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                              {item.strand}
+                            </p>
+                            <h4 className="mt-1 font-semibold text-[#263746]">
+                              {item.name}
+                            </h4>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                            {item.subjects.length} subjects
+                          </span>
+                        </div>
+                        <ul className="mt-4 divide-y divide-slate-100">
+                          {item.subjects.map((subject) => (
+                            <li key={`${item.id}-${subject}`}>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openCreateClass({
+                                    gradeLevel: item.gradeLevel,
+                                    strand: item.strand,
+                                    section: item.name,
+                                    subject,
+                                  })
+                                }
+                                className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm text-slate-600 transition hover:text-[#0D5EA8]"
+                                title={`Create Grade ${item.gradeLevel} ${subject} class for ${item.name}`}
+                              >
+                                <span>{subject}</span>
+                                <Plus size={15} className="shrink-0" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </article>
+                    ))}
+                </div>
+              </div>
+            ))
+        )}
+      </section>
+
       {/* Classes */}
       {loading ? (
         <LoadingState />
       ) : filteredClasses.length === 0 ? (
         <EmptyState
           search={search}
-          onCreate={() => setShowModal(true)}
+          onCreate={() => openCreateClass()}
         />
       ) : (
         <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -222,9 +376,11 @@ export default function Classes() {
         <CreateClassModal
           user={user}
           profile={profile}
+          preset={createPreset}
           onClose={() => setShowModal(false)}
           onCreated={async () => {
             setShowModal(false);
+            setCreatePreset(null);
             await loadClasses();
           }}
         />
@@ -388,7 +544,7 @@ function EmptyState({
       <p className="mx-auto mt-2 max-w-md text-sm text-neutral-500">
         {search
           ? "Try a different search term."
-          : "Create your first Grade 11 STEM class to begin managing students and monitoring sessions."}
+          : "Choose a section and subject from the school catalog above to create a class and manage its monitoring sessions."}
       </p>
 
       {!search && (
@@ -428,13 +584,16 @@ function LoadingState() {
 function CreateClassModal({
   user,
   profile,
+  preset,
   onClose,
   onCreated,
 }) {
   const [form, setForm] = useState({
-    class_name: "",
-    section: "",
-    subject: "",
+    class_name: preset?.subject || "",
+    grade_level: preset?.gradeLevel || 7,
+    strand: preset?.strand || "",
+    section: preset?.section || "",
+    subject: preset?.subject || "",
     room: "",
     schedule_start: "",
     schedule_end: "",
@@ -448,6 +607,13 @@ function CreateClassModal({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const sectionsForGrade = SCHOOL_CLASS_CATALOG.filter(
+    (item) => item.gradeLevel === Number(form.grade_level)
+  );
+  const selectedCatalogSection = sectionsForGrade.find(
+    (item) => item.name === form.section && item.strand === form.strand
+  );
+  const subjectsForSection = selectedCatalogSection?.subjects || [];
 
   /* ----------------------------------------------------------
      LOAD TEACHERS FOR ADMIN
@@ -519,6 +685,36 @@ function CreateClassModal({
     }));
   }
 
+  function changeGradeLevel(value) {
+    setForm((current) => ({
+      ...current,
+      grade_level: Number(value),
+      strand: "",
+      section: "",
+      subject: "",
+      class_name: "",
+    }));
+  }
+
+  function changeSection(value) {
+    const sectionOption = sectionsForGrade.find((item) => item.id === value);
+    setForm((current) => ({
+      ...current,
+      strand: sectionOption?.strand || "",
+      section: sectionOption?.name || "",
+      subject: "",
+      class_name: "",
+    }));
+  }
+
+  function changeSubject(value) {
+    setForm((current) => ({
+      ...current,
+      subject: value,
+      class_name: value,
+    }));
+  }
+
   function toggleDay(day) {
     setForm((current) => {
       const exists =
@@ -561,6 +757,11 @@ function CreateClassModal({
 
     if (!form.subject.trim()) {
       setError("Subject is required.");
+      return;
+    }
+
+    if (!form.section) {
+      setError("Please select a section.");
       return;
     }
 
@@ -648,9 +849,9 @@ function CreateClassModal({
             class_name:
               form.class_name.trim(),
 
-            grade_level: 11,
+            grade_level: form.grade_level,
 
-            strand: "STEM",
+            strand: form.strand,
 
             section:
               form.section.trim() || null,
@@ -720,7 +921,7 @@ function CreateClassModal({
             </h2>
 
             <p className="mt-1 text-sm text-neutral-500">
-              Create a Grade 11 STEM classroom.
+              Select a grade, section, and subject from the school catalog.
             </p>
           </div>
 
@@ -745,25 +946,6 @@ function CreateClassModal({
               {error}
             </div>
           )}
-
-          {/* Class Name */}
-          <Field
-            label="Class Name"
-            required
-          >
-            <input
-              type="text"
-              value={form.class_name}
-              onChange={(event) =>
-                updateField(
-                  "class_name",
-                  event.target.value
-                )
-              }
-              placeholder="e.g. General Mathematics"
-              className="input"
-            />
-          </Field>
 
           {/* Class Teacher */}
           <Field
@@ -810,19 +992,24 @@ function CreateClassModal({
 
           {/* Grade + Strand */}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Grade Level">
-              <input
-                type="text"
-                value="11"
-                disabled
-                className="input cursor-not-allowed opacity-60"
-              />
+            <Field label="Grade Level" required>
+              <select
+                value={form.grade_level}
+                onChange={(event) => changeGradeLevel(event.target.value)}
+                className="input"
+              >
+                {[...new Set(SCHOOL_CLASS_CATALOG.map((item) => item.gradeLevel))]
+                  .sort((a, b) => a - b)
+                  .map((grade) => (
+                    <option key={grade} value={grade}>Grade {grade}</option>
+                  ))}
+              </select>
             </Field>
 
             <Field label="Strand">
               <input
                 type="text"
-                value="STEM"
+                value={form.strand}
                 disabled
                 className="input cursor-not-allowed opacity-60"
               />
@@ -831,39 +1018,47 @@ function CreateClassModal({
 
           {/* Section + Subject */}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Section">
-              <input
-                type="text"
-                value={form.section}
-                onChange={(event) =>
-                  updateField(
-                    "section",
-                    event.target.value
-                  )
-                }
-                placeholder="e.g. STEM-A"
+            <Field label="Section" required>
+              <select
+                value={selectedCatalogSection?.id || ""}
+                onChange={(event) => changeSection(event.target.value)}
                 className="input"
-              />
+              >
+                <option value="">Select a section</option>
+                {sectionsForGrade.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.strand} - {item.name}
+                  </option>
+                ))}
+              </select>
             </Field>
 
-            <Field
-              label="Subject"
-              required
-            >
-              <input
-                type="text"
+            <Field label="Subject" required>
+              <select
                 value={form.subject}
-                onChange={(event) =>
-                  updateField(
-                    "subject",
-                    event.target.value
-                  )
-                }
-                placeholder="e.g. General Mathematics"
+                onChange={(event) => changeSubject(event.target.value)}
                 className="input"
-              />
+                disabled={!selectedCatalogSection}
+              >
+                <option value="">
+                  {selectedCatalogSection ? "Select a subject" : "Select a section first"}
+                </option>
+                {subjectsForSection.map((subject) => (
+                  <option key={subject} value={subject}>{subject}</option>
+                ))}
+              </select>
             </Field>
           </div>
+
+          <Field label="Class Name" required>
+            <input
+              type="text"
+              value={form.class_name}
+              onChange={(event) => updateField("class_name", event.target.value)}
+              placeholder="Select a subject to fill in the class name"
+              className="input"
+            />
+          </Field>
 
           {/* Room */}
           <Field label="Room">

@@ -1081,6 +1081,7 @@ tbody tr:hover {
 
 .arms-login-logo-panel {
   display: flex;
+  flex-direction: column;
   width: min(42vw, 30rem);
   align-items: center;
   justify-content: center;

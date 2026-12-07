@@ -25,7 +25,7 @@ export default function BrandMark({ compact = false, fullLogo = false }) {
       {!compact && (
         <div className="arms-brand-copy">
           <strong>ARMS</strong>
-          <span>Teacher Console</span>
+          <span>Application Real-Time Monitoring System</span>
         </div>
       )}
     </div>

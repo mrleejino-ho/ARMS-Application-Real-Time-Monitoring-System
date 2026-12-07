@@ -4,7 +4,7 @@ import {
   ChevronDown,
   Loader2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../services/supabase";
 
@@ -17,6 +17,37 @@ export default function Topbar({
   const [notifications, setNotifications] = useState([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState("");
+
+  useEffect(() => {
+    const enabled =
+      window.localStorage.getItem("arms_notifications_enabled") !== "false";
+    if (!enabled) return undefined;
+
+    const channel = supabase
+      .channel("arms-topbar-notifications")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "violation_details" },
+        (payload) => {
+          const record = payload.new;
+          const message = `${record.student_name || "A student"} used ${record.app_name || "an application"}.`;
+          setNotifications((current) => [record, ...current].slice(0, 5));
+
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification("ARMS monitoring alert", {
+              body: message,
+              icon: "/favicon.svg",
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    loadNotifications();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   async function loadNotifications() {
     setNotificationsLoading(true);

@@ -362,7 +362,7 @@ export default function ClassDetails() {
                         </div>
                       ) : (
                         <p className="mt-2 text-xs text-neutral-600">
-                          No device registered
+                          Device pending registration
                         </p>
                       )}
                     </div>
