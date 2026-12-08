@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { supabase } from "../services/supabase";
 import AnimatedArmsBackground from "../components/AnimatedArmsBackground";
+import TermsModal from "../components/TermsModal";
 
 export default function Login() {
   const [mode, setMode] = useState("signin");
@@ -10,6 +11,7 @@ export default function Login() {
   const [fullName, setFullName] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -150,10 +152,27 @@ export default function Login() {
                   <label className="mb-2 block text-sm font-medium text-[#173B57]">Confirm Password</label>
                   <input type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Re-enter your password" required className="input" />
                 </div>
-                <label className="flex items-start gap-3 text-sm text-slate-600">
-                  <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-1 h-4 w-4" />
-                  <span>I have read and agree to the ARMS Terms and Conditions and accept responsible use of the system.</span>
-                </label>
+                <div className="flex items-start gap-3 text-sm text-slate-600">
+                  <input
+                    id="acceptedTerms"
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                    className="mt-1 h-4 w-4"
+                    aria-label="I have read and agree to the ARMS Terms and Conditions"
+                  />
+                  <span>
+                    I have read and agree to the{" "}
+                    <button
+                      type="button"
+                      onClick={() => setShowTerms(true)}
+                      className="font-medium text-[#1976D2] underline underline-offset-2 hover:text-[#123B5D]"
+                    >
+                      ARMS Terms and Conditions
+                    </button>{" "}
+                    and accept responsible use of the system.
+                  </span>
+                </div>
               </>
             )}
 
@@ -178,6 +197,7 @@ export default function Login() {
           </form>
         </div>
       </div>
+      {showTerms && <TermsModal onClose={() => setShowTerms(false)} />}
     </div>
   );
 }
