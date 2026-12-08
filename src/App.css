@@ -1029,7 +1029,9 @@ tbody tr:hover {
 }
 
 .arms-login {
-  background: linear-gradient(135deg, var(--arms-soft-gray) 0%, var(--arms-light-blue) 55%, #e5f5ef 100%);
+  background:
+    linear-gradient(rgba(238, 247, 252, 0.42), rgba(232, 245, 248, 0.42)),
+    url("/snhs.jpg") center / cover no-repeat;
 }
 
 .arms-login-orb-blue {

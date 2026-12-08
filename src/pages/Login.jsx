@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { supabase } from "../services/supabase";
-import AnimatedArmsBackground from "../components/AnimatedArmsBackground";
 import TermsModal from "../components/TermsModal";
 
 export default function Login() {
@@ -82,7 +81,6 @@ export default function Login() {
 
   return (
     <div className="arms-login min-h-screen px-4 py-8 text-[#173B57] sm:px-8">
-      <AnimatedArmsBackground />
       <div className="relative z-10 mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-6xl flex-col items-center justify-center gap-8 lg:flex-row lg:justify-center lg:gap-16">
         <div className="arms-login-logo-panel">
           <img
