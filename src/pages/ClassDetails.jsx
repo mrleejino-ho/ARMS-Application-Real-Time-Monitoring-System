@@ -489,6 +489,29 @@ function StudentHistoryModal({
         throw usageError;
       }
 
+      const {
+        data: violationData,
+        error: violationError,
+      } = await supabase
+        .from("violation_details")
+        .select("package_name, detected_at, action_taken")
+        .eq("student_id", student.id)
+        .eq("class_id", classId)
+        .gte("detected_at", startISO)
+        .lte("detected_at", endISO)
+        .order("detected_at", { ascending: false });
+
+      if (violationError) {
+        throw violationError;
+      }
+
+      const violationsByPackage = new Map();
+      for (const violation of violationData || []) {
+        if (violation.package_name && !violationsByPackage.has(violation.package_name)) {
+          violationsByPackage.set(violation.package_name, violation);
+        }
+      }
+
       const packageNames = [
         ...new Set(
           (usageData || [])
@@ -547,13 +570,18 @@ function StudentHistoryModal({
       }
 
       setUsageRecords(
-        (usageData || []).map((record) => ({
-          ...record,
-          app_name: getApplicationName(record.package_name),
-          started_at: record.last_seen_at,
-          duration_seconds: record.total_seconds,
-          was_violated: false,
-        }))
+        (usageData || []).map((record) => {
+          const violation = violationsByPackage.get(record.package_name);
+
+          return {
+            ...record,
+            app_name: getApplicationName(record.package_name),
+            started_at: record.last_seen_at,
+            duration_seconds: record.total_seconds,
+            was_violated: Boolean(violation),
+            action_taken: violation?.action_taken,
+          };
+        })
       );
     } catch (error) {
       console.error(
