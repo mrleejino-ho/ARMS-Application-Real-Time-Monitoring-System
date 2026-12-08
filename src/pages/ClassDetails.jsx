@@ -309,7 +309,6 @@ export default function ClassDetails() {
           <div className="divide-y divide-neutral-800">
             {students.map((item) => {
               const student = item.profiles;
-              const device = item.devices?.[0];
 
               return (
                 <div
@@ -333,39 +332,6 @@ export default function ClassDetails() {
                         ? ` • ${student.section}`
                         : ""}
                     </p>
-
-                    {/* Device Information */}
-                    <div className="mt-4 w-fit rounded-xl border border-neutral-800 bg-neutral-950 px-3 py-3">
-                      <div className="flex items-center gap-2 text-xs text-neutral-500">
-                        <Smartphone size={14} />
-                        DEVICE
-                      </div>
-
-                      {device ? (
-                        <div className="mt-2">
-                          <p className="text-sm text-white">
-                            {device.device_name ||
-                              device.device_model ||
-                              "Registered Device"}
-                          </p>
-
-                          <p className="mt-1 text-xs text-neutral-500">
-                            {device.manufacturer || "Unknown manufacturer"}
-                            {device.android_version
-                              ? ` • Android ${device.android_version}`
-                              : ""}
-                          </p>
-
-                          <span className="mt-2 inline-flex rounded-full border border-emerald-900 bg-emerald-950/30 px-2 py-1 text-[10px] text-emerald-400">
-                            Registered
-                          </span>
-                        </div>
-                      ) : (
-                        <p className="mt-2 text-xs text-neutral-600">
-                          Device pending registration
-                        </p>
-                      )}
-                    </div>
                   </div>
 
                   {/* Actions */}
