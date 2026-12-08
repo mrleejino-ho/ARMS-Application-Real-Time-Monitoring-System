@@ -105,7 +105,12 @@ export default function App() {
 
           <Route
             path="/classes"
-            element={<Classes />}
+            element={<Classes scope="all" />}
+          />
+
+          <Route
+            path="/my-classes"
+            element={<Classes scope="mine" />}
           />
 
           <Route

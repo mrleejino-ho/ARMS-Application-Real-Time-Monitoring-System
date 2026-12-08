@@ -1,6 +1,7 @@
 import {
   LayoutDashboard,
   GraduationCap,
+  BookOpen,
   Users,
   Radio,
   Smartphone,
@@ -20,9 +21,15 @@ const navigation = [
     icon: LayoutDashboard,
   },
   {
-    name: "Classes",
+    name: "All Classes",
     path: "/classes",
     icon: GraduationCap,
+    end: true,
+  },
+  {
+    name: "My Classes",
+    path: "/my-classes",
+    icon: BookOpen,
   },
   {
     name: "Students",
@@ -133,6 +140,7 @@ export default function Sidebar({
                 <NavLink
                   key={item.path}
                   to={item.path}
+                  end={item.end}
                   onClick={() => setMobileOpen(false)}
                   className={({ isActive }) =>
                     `

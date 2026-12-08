@@ -19,7 +19,8 @@ import { supabase } from "../services/supabase";
 import { useAuth } from "../contexts/AuthContext";
 import { SCHOOL_CLASS_CATALOG } from "../data/schoolClassCatalog";
 
-export default function Classes() {
+export default function Classes({ scope = "all" }) {
+  const isMyClasses = scope === "mine";
   const { user, profile } = useAuth();
   const navigate = useNavigate();
 
@@ -74,9 +75,7 @@ export default function Classes() {
           ascending: false,
         });
 
-      // Teachers see only their own classes.
-      // Admins can see all active classes.
-      if (profile.role === "teacher") {
+      if (isMyClasses) {
         query = query.eq("teacher_id", user.id);
       }
 
@@ -123,7 +122,7 @@ export default function Classes() {
 
   useEffect(() => {
     loadClasses();
-  }, [user, profile]);
+  }, [user, profile, isMyClasses]);
 
   const filteredClasses = classes.filter((item) => {
     const text = `
@@ -169,12 +168,13 @@ export default function Classes() {
             </p>
 
             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-              Classes
+              {isMyClasses ? "My Classes" : "All Classes"}
             </h1>
 
             <p className="mt-2 max-w-2xl text-sm text-neutral-400">
-              Browse school sections and subjects, then manage your classroom
-              monitoring classes.
+              {isMyClasses
+                ? "Manage the classroom monitoring classes assigned to you."
+                : "Browse school classes, sections, and subjects."}
             </p>
           </div>
 
@@ -212,7 +212,11 @@ export default function Classes() {
               onChange={(event) =>
                 setSearch(event.target.value)
               }
-              placeholder="Search sections or subjects..."
+              placeholder={
+                isMyClasses
+                  ? "Search my classes..."
+                  : "Search classes..."
+              }
               className="w-full rounded-xl border border-neutral-800 bg-neutral-900 py-3 pl-10 pr-4 text-sm text-white outline-none placeholder:text-neutral-600 focus:border-neutral-600"
             />
           </div>
@@ -250,101 +254,103 @@ export default function Classes() {
         </div>
       </section>
 
-      <section className="space-y-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight">
-              School Section & Subject Catalog
-            </h2>
-            <p className="mt-1 max-w-2xl text-sm text-neutral-500">
-              Browse the supplied Grade 7-12 section and subject list. Choose a subject to create its class record.
-            </p>
+      {!isMyClasses && (
+        <section className="space-y-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <h2 className="text-xl font-bold tracking-tight">
+                School Section & Subject Catalog
+              </h2>
+              <p className="mt-1 max-w-2xl text-sm text-neutral-500">
+                Browse the supplied Grade 7-12 section and subject list. Choose a subject to create its class record.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:w-[min(100%,32rem)]">
+              <select
+                value={catalogGradeFilter}
+                onChange={(event) => setCatalogGradeFilter(event.target.value)}
+                className="input"
+                aria-label="Filter catalog by grade"
+              >
+                <option value="all">All Grade Levels</option>
+                {catalogGrades.map((grade) => (
+                  <option key={grade} value={grade}>Grade {grade}</option>
+                ))}
+              </select>
+              <input
+                type="search"
+                value={catalogSearch}
+                onChange={(event) => setCatalogSearch(event.target.value)}
+                placeholder="Search sections or subjects..."
+                className="input"
+                aria-label="Search school catalog"
+              />
+            </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:w-[min(100%,32rem)]">
-            <select
-              value={catalogGradeFilter}
-              onChange={(event) => setCatalogGradeFilter(event.target.value)}
-              className="input"
-              aria-label="Filter catalog by grade"
-            >
-              <option value="all">All Grade Levels</option>
-              {catalogGrades.map((grade) => (
-                <option key={grade} value={grade}>Grade {grade}</option>
-              ))}
-            </select>
-            <input
-              type="search"
-              value={catalogSearch}
-              onChange={(event) => setCatalogSearch(event.target.value)}
-              placeholder="Search sections or subjects..."
-              className="input"
-              aria-label="Search school catalog"
-            />
-          </div>
-        </div>
 
-        {filteredCatalog.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500">
-            No sections or subjects match your search.
-          </p>
-        ) : (
-          catalogGrades
-            .filter((grade) =>
-              filteredCatalog.some((item) => item.gradeLevel === grade)
-            )
-            .map((grade) => (
-              <div key={grade} className="space-y-3">
-                <h3 className="text-lg font-semibold">Grade {grade}</h3>
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {filteredCatalog
-                    .filter((item) => item.gradeLevel === grade)
-                    .map((item) => (
-                      <article
-                        key={item.id}
-                        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                              {item.strand}
-                            </p>
-                            <h4 className="mt-1 font-semibold text-[#263746]">
-                              {item.name}
-                            </h4>
+          {filteredCatalog.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500">
+              No sections or subjects match your search.
+            </p>
+          ) : (
+            catalogGrades
+              .filter((grade) =>
+                filteredCatalog.some((item) => item.gradeLevel === grade)
+              )
+              .map((grade) => (
+                <div key={grade} className="space-y-3">
+                  <h3 className="text-lg font-semibold">Grade {grade}</h3>
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {filteredCatalog
+                      .filter((item) => item.gradeLevel === grade)
+                      .map((item) => (
+                        <article
+                          key={item.id}
+                          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                {item.strand}
+                              </p>
+                              <h4 className="mt-1 font-semibold text-[#263746]">
+                                {item.name}
+                              </h4>
+                            </div>
+                            <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                              {item.subjects.length} subjects
+                            </span>
                           </div>
-                          <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
-                            {item.subjects.length} subjects
-                          </span>
-                        </div>
-                        <ul className="mt-4 divide-y divide-slate-100">
-                          {item.subjects.map((subject) => (
-                            <li key={`${item.id}-${subject}`}>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  openCreateClass({
-                                    gradeLevel: item.gradeLevel,
-                                    strand: item.strand,
-                                    section: item.name,
-                                    subject,
-                                  })
-                                }
-                                className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm text-slate-600 transition hover:text-[#0D5EA8]"
-                                title={`Create Grade ${item.gradeLevel} ${subject} class for ${item.name}`}
-                              >
-                                <span>{subject}</span>
-                                <Plus size={15} className="shrink-0" />
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </article>
-                    ))}
+                          <ul className="mt-4 divide-y divide-slate-100">
+                            {item.subjects.map((subject) => (
+                              <li key={`${item.id}-${subject}`}>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openCreateClass({
+                                      gradeLevel: item.gradeLevel,
+                                      strand: item.strand,
+                                      section: item.name,
+                                      subject,
+                                    })
+                                  }
+                                  className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm text-slate-600 transition hover:text-[#0D5EA8]"
+                                  title={`Create Grade ${item.gradeLevel} ${subject} class for ${item.name}`}
+                                >
+                                  <span>{subject}</span>
+                                  <Plus size={15} className="shrink-0" />
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </article>
+                      ))}
+                  </div>
                 </div>
-              </div>
-            ))
-        )}
-      </section>
+              ))
+          )}
+        </section>
+      )}
 
       {/* Classes */}
       {loading ? (
@@ -352,6 +358,7 @@ export default function Classes() {
       ) : filteredClasses.length === 0 ? (
         <EmptyState
           search={search}
+          isMyClasses={isMyClasses}
           onCreate={() => openCreateClass()}
         />
       ) : (
@@ -526,6 +533,7 @@ function InfoRow({
 
 function EmptyState({
   search,
+  isMyClasses,
   onCreate,
 }) {
   return (
@@ -538,13 +546,17 @@ function EmptyState({
       <h2 className="mt-4 text-lg font-semibold">
         {search
           ? "No classes found"
-          : "No classes yet"}
+          : isMyClasses
+            ? "No classes assigned yet"
+            : "No classes yet"}
       </h2>
 
       <p className="mx-auto mt-2 max-w-md text-sm text-neutral-500">
         {search
           ? "Try a different search term."
-          : "Choose a section and subject from the school catalog above to create a class and manage its monitoring sessions."}
+          : isMyClasses
+            ? "Classes assigned to you will appear here."
+            : "Choose a section and subject from the school catalog above to create a class and manage its monitoring sessions."}
       </p>
 
       {!search && (
