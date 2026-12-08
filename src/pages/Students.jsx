@@ -17,8 +17,8 @@ const EMPTY_FORM = {
   middleName: "",
   lastName: "",
   email: "",
-  gradeLevel: "11",
-  strand: "STEM",
+  gradeLevel: "",
+  strand: "",
   section: "",
   classId: "",
   temporaryPassword: "",
@@ -30,9 +30,7 @@ function validateForm(form) {
   if (!form.lastName.trim()) errors.lastName = "Last name is required.";
   if (!form.email.trim()) errors.email = "Email address is required.";
   else if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) errors.email = "Enter a valid email address.";
-  if (!form.gradeLevel.trim()) errors.gradeLevel = "Grade level is required.";
-  if (!form.strand.trim()) errors.strand = "Strand is required.";
-  if (!form.section.trim()) errors.section = "Section is required.";
+  if (!form.classId) errors.classId = "Select an active class to enroll this student.";
   if (form.temporaryPassword.length < 8) errors.temporaryPassword = "Use at least 8 characters.";
   return errors;
 }
@@ -43,6 +41,7 @@ export default function Students() {
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingClasses, setLoadingClasses] = useState(false);
+  const [classesError, setClassesError] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -71,6 +70,7 @@ export default function Students() {
   async function fetchClasses() {
     try {
       setLoadingClasses(true);
+      setClassesError("");
       let query = supabase
         .from("classes")
         .select("id, class_name, grade_level, strand, section, status, teacher_id")
@@ -81,7 +81,10 @@ export default function Students() {
       if (fetchError) throw fetchError;
       setClasses(data || []);
     } catch (fetchError) {
-      setError(fetchError.message || "Unable to load classes.");
+      const message = fetchError.message || "Unable to load classes.";
+      setClasses([]);
+      setClassesError(message);
+      setError(message);
     } finally {
       setLoadingClasses(false);
     }
@@ -147,7 +150,15 @@ export default function Students() {
         )}
       </div>
 
-      {showModal && <AddStudentModal classes={classes} loadingClasses={loadingClasses} onClose={() => setShowModal(false)} onCreated={handleStudentCreated} />}
+      {showModal && (
+        <AddStudentModal
+          classes={classes}
+          classesError={classesError}
+          loadingClasses={loadingClasses}
+          onClose={() => setShowModal(false)}
+          onCreated={handleStudentCreated}
+        />
+      )}
     </div>
   );
 }
@@ -157,7 +168,13 @@ function SummaryCard({ label, value, description, tone = "default" }) {
   return <div className="rounded-2xl border border-white/10 bg-[#151515] p-5"><p className="text-sm text-gray-400">{label}</p><h2 className={`mt-2 text-3xl font-bold ${valueClass}`}>{value}</h2><p className="mt-1 text-xs text-gray-500">{description}</p></div>;
 }
 
-function AddStudentModal({ classes, loadingClasses, onClose, onCreated }) {
+function AddStudentModal({
+  classes,
+  classesError,
+  loadingClasses,
+  onClose,
+  onCreated,
+}) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
@@ -167,6 +184,20 @@ function AddStudentModal({ classes, loadingClasses, onClose, onCreated }) {
     const { name, value } = event.target;
     setForm((previous) => ({ ...previous, [name]: value }));
     setErrors((previous) => ({ ...previous, [name]: "" }));
+  }
+
+  function handleClassChange(event) {
+    const classId = event.target.value;
+    const selectedClass = classes.find((item) => item.id === classId);
+
+    setForm((previous) => ({
+      ...previous,
+      classId,
+      gradeLevel: selectedClass ? String(selectedClass.grade_level) : "",
+      strand: selectedClass?.strand || "",
+      section: selectedClass?.section || "",
+    }));
+    setErrors((previous) => ({ ...previous, classId: "" }));
   }
 
   async function handleSubmit(event) {
@@ -236,9 +267,174 @@ function AddStudentModal({ classes, loadingClasses, onClose, onCreated }) {
     }
   }
 
-  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#263746]/30 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="add-student-title"><div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#DCEAF5] bg-white p-6 shadow-2xl sm:p-8"><div className="flex items-start justify-between gap-4"><div><h2 id="add-student-title" className="text-xl font-bold text-[#263746]">Add New Student</h2><p className="mt-1 text-sm text-[#465B72]">Create a student account with a temporary password.</p></div><button type="button" onClick={onClose} disabled={submitting} className="rounded-lg p-2 text-[#788D99] hover:bg-[#DCEAF5]" aria-label="Close dialog"><X size={19} /></button></div><form onSubmit={handleSubmit} className="mt-6 space-y-5"><div className="grid gap-4 sm:grid-cols-3"><Field label="First Name" name="firstName" value={form.firstName} onChange={updateField} error={errors.firstName} required /><Field label="Middle Name" name="middleName" value={form.middleName} onChange={updateField} /><Field label="Last Name" name="lastName" value={form.lastName} onChange={updateField} error={errors.lastName} required /></div><Field label="Email Address" type="email" name="email" value={form.email} onChange={updateField} error={errors.email} required /><div className="grid gap-4 sm:grid-cols-3"><Field label="Grade Level" name="gradeLevel" value={form.gradeLevel} onChange={updateField} error={errors.gradeLevel} required /><Field label="Strand" name="strand" value={form.strand} onChange={updateField} error={errors.strand} required /><Field label="Section" name="section" value={form.section} onChange={updateField} error={errors.section} required /></div><div><label className="mb-2 block text-sm font-medium text-[#263746]">Class <span className="font-normal text-[#788D99]">(optional)</span></label><select name="classId" value={form.classId} onChange={updateField} className="input" disabled={loadingClasses}><option value="">Do not enroll yet</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.class_name} · Grade {item.grade_level} {item.section ? `· ${item.section}` : ""}</option>)}</select></div><Field label="Temporary Password" type="password" name="temporaryPassword" value={form.temporaryPassword} onChange={updateField} error={errors.temporaryPassword} hint="The student should change this password after signing in." required />{submitError && <div role="alert" className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[#F1C3C1] bg-[#FDECEC] px-4 py-3 font-mono text-xs text-[#B33B38]">{submitError}</div>}<div className="flex flex-col-reverse gap-3 border-t border-[#DCEAF5] pt-5 sm:flex-row sm:justify-end"><button type="button" onClick={onClose} disabled={submitting} className="arms-button rounded-xl px-4 py-2.5 text-sm font-semibold">Cancel</button><button type="submit" disabled={submitting} className="arms-button arms-button-primary inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold">{submitting ? <><Loader2 size={16} className="animate-spin" /> Creating...</> : <><Plus size={16} /> Create Student</>}</button></div></form></div></div>;
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#263746]/30 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-student-title"
+    >
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#DCEAF5] bg-white p-6 shadow-2xl sm:p-8">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 id="add-student-title" className="text-xl font-bold text-[#263746]">
+              Add New Student
+            </h2>
+            <p className="mt-1 text-sm text-[#465B72]">
+              Create a student account enrolled in an active class.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+            className="rounded-lg p-2 text-[#788D99] hover:bg-[#DCEAF5]"
+            aria-label="Close dialog"
+          >
+            <X size={19} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="First Name" name="firstName" value={form.firstName} onChange={updateField} error={errors.firstName} required />
+            <Field label="Middle Name" name="middleName" value={form.middleName} onChange={updateField} />
+            <Field label="Last Name" name="lastName" value={form.lastName} onChange={updateField} error={errors.lastName} required />
+          </div>
+
+          <Field label="Email Address" type="email" name="email" value={form.email} onChange={updateField} error={errors.email} required />
+
+          <div>
+            <label htmlFor="classId" className="mb-2 block text-sm font-medium text-[#263746]">
+              Class <span className="text-[#D9534F]">*</span>
+            </label>
+            <select
+              id="classId"
+              name="classId"
+              value={form.classId}
+              onChange={handleClassChange}
+              className={`input ${errors.classId ? "border-[#D9534F] ring-2 ring-[#FDECEC]" : ""}`}
+              disabled={loadingClasses}
+              required
+              aria-invalid={Boolean(errors.classId)}
+              aria-describedby={errors.classId ? "classId-error" : "classId-hint"}
+            >
+              <option value="">
+                {loadingClasses ? "Loading active classes..." : "Select an active class"}
+              </option>
+              {classes.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.class_name} · Grade {item.grade_level} · {item.strand} · {item.section}
+                </option>
+              ))}
+            </select>
+            {classesError ? (
+              <p id="classId-hint" className="mt-1 text-xs text-[#B33B38]">
+                Could not load active classes: {classesError}
+              </p>
+            ) : classes.length === 0 && !loadingClasses ? (
+              <p id="classId-hint" className="mt-1 text-xs text-[#B33B38]">
+                No active classes are available. Create an active class before registering a student.
+              </p>
+            ) : errors.classId ? (
+              <p id="classId-error" className="mt-1 text-xs text-[#B33B38]">
+                {errors.classId}
+              </p>
+            ) : (
+              <p id="classId-hint" className="mt-1 text-xs text-[#788D99]">
+                The student will be enrolled in this class for schedule-based monitoring.
+              </p>
+            )}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Grade Level" name="gradeLevel" value={form.gradeLevel} readOnly />
+            <Field label="Strand" name="strand" value={form.strand} readOnly />
+            <Field label="Section" name="section" value={form.section} readOnly />
+          </div>
+
+          <Field
+            label="Temporary Password"
+            type="password"
+            name="temporaryPassword"
+            value={form.temporaryPassword}
+            onChange={updateField}
+            error={errors.temporaryPassword}
+            hint="The student should change this password after signing in."
+            required
+          />
+
+          {submitError && (
+            <div
+              role="alert"
+              className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[#F1C3C1] bg-[#FDECEC] px-4 py-3 font-mono text-xs text-[#B33B38]"
+            >
+              {submitError}
+            </div>
+          )}
+
+          <div className="flex flex-col-reverse gap-3 border-t border-[#DCEAF5] pt-5 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              className="arms-button rounded-xl px-4 py-2.5 text-sm font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || loadingClasses || classes.length === 0}
+              className="arms-button arms-button-primary inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <Plus size={16} />
+                  Create Student
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
 }
 
-function Field({ label, name, value, onChange, type = "text", error, hint, required = false }) {
-  return <div><label htmlFor={name} className="mb-2 block text-sm font-medium text-[#263746]">{label} {required && <span className="text-[#D9534F]">*</span>}</label><input id={name} name={name} type={type} value={value} onChange={onChange} className={`input ${error ? "border-[#D9534F] ring-2 ring-[#FDECEC]" : ""}`} aria-invalid={Boolean(error)} aria-describedby={error ? `${name}-error` : hint ? `${name}-hint` : undefined} />{error && <p id={`${name}-error`} className="mt-1 text-xs text-[#B33B38]">{error}</p>}{hint && !error && <p id={`${name}-hint`} className="mt-1 text-xs text-[#788D99]">{hint}</p>}</div>;
+function Field({
+  label,
+  name,
+  value,
+  onChange,
+  type = "text",
+  error,
+  hint,
+  required = false,
+  readOnly = false,
+}) {
+  return (
+    <div>
+      <label htmlFor={name} className="mb-2 block text-sm font-medium text-[#263746]">
+        {label} {required && <span className="text-[#D9534F]">*</span>}
+      </label>
+      <input
+        id={name}
+        name={name}
+        type={type}
+        value={value}
+        onChange={onChange}
+        readOnly={readOnly}
+        className={`input ${error ? "border-[#D9534F] ring-2 ring-[#FDECEC]" : ""} ${readOnly ? "bg-[#F3F7FA]" : ""}`}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${name}-error` : hint ? `${name}-hint` : undefined}
+      />
+      {error && <p id={`${name}-error`} className="mt-1 text-xs text-[#B33B38]">{error}</p>}
+      {hint && !error && <p id={`${name}-hint`} className="mt-1 text-xs text-[#788D99]">{hint}</p>}
+    </div>
+  );
 }

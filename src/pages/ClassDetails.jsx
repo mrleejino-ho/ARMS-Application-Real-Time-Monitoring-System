@@ -1060,8 +1060,9 @@ function AddStudentModal({
           `)
           .eq("school_id", classData.school_id)
           .eq("role", "student")
-          .eq("grade_level", 11)
-          .eq("strand", "STEM")
+          .eq("grade_level", classData.grade_level)
+          .eq("strand", classData.strand)
+          .eq("section", classData.section)
           .eq("status", "active")
           .order("full_name", {
             ascending: true,
@@ -1088,7 +1089,12 @@ function AddStudentModal({
     }
 
     loadAvailableStudents();
-  }, [classData.school_id]);
+  }, [
+    classData.school_id,
+    classData.grade_level,
+    classData.strand,
+    classData.section,
+  ]);
 
   const enrolledIds = new Set(
     enrolledStudents.map(
@@ -1167,8 +1173,8 @@ function AddStudentModal({
             </h2>
 
             <p className="mt-1 text-sm text-neutral-500">
-              Enroll a Grade 11 STEM student in{" "}
-              {classData.class_name}.
+              Enroll a Grade {classData.grade_level} {classData.strand} student from{" "}
+              {classData.section} in {classData.class_name}.
             </p>
           </div>
 

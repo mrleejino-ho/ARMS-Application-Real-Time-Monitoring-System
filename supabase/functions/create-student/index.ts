@@ -57,22 +57,32 @@ Deno.serve(async (request) => {
     const middleName = typeof body.middle_name === "string" ? body.middle_name.trim() : "";
     const lastName = requiredText(body.last_name, "Last name");
     const email = requiredText(body.email, "Email address", 254).toLowerCase();
-    const gradeLevel = requiredText(body.grade_level, "Grade level", 30);
-    const strand = requiredText(body.strand, "Strand", 60);
-    const section = requiredText(body.section, "Section", 80);
     const temporaryPassword = requiredText(body.temporary_password, "Temporary password", 72);
-    const classId = typeof body.class_id === "string" && body.class_id ? body.class_id : null;
+    const classId = typeof body.class_id === "string" ? body.class_id.trim() : "";
 
     if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Enter a valid email address.");
     if (temporaryPassword.length < 8) throw new Error("Temporary password must be at least 8 characters.");
+    if (!classId) return json({ error: "Select an active class to enroll this student." }, 400);
 
-    if (classId) {
-      let classQuery = admin.from("classes").select("id, teacher_id, school_id, status").eq("id", classId).eq("status", "active");
-      if (requester.role === "teacher") classQuery = classQuery.eq("teacher_id", requester.id);
-      const { data: selectedClass, error: classError } = await classQuery.maybeSingle();
-      const sameSchool = !requester.school_id || !selectedClass?.school_id || requester.school_id === selectedClass.school_id;
-      if (classError || !selectedClass || !sameSchool) return json({ error: "You cannot enroll a student in that class." }, 403);
+    let classQuery = admin
+      .from("classes")
+      .select("id, teacher_id, school_id, status, grade_level, strand, section")
+      .eq("id", classId)
+      .eq("status", "active");
+    if (requester.role === "teacher") classQuery = classQuery.eq("teacher_id", requester.id);
+    const { data: selectedClass, error: classError } = await classQuery.maybeSingle();
+    const sameSchool = !requester.school_id || !selectedClass?.school_id || requester.school_id === selectedClass.school_id;
+    if (classError || !selectedClass || !sameSchool) {
+      return json({ error: "You cannot enroll a student in that class." }, 403);
     }
+
+    const gradeLevel = requiredText(
+      selectedClass.grade_level == null ? "" : String(selectedClass.grade_level),
+      "Class grade level",
+      30,
+    );
+    const strand = requiredText(selectedClass.strand, "Class strand", 60);
+    const section = requiredText(selectedClass.section, "Class section", 80);
 
     const { data: existingEmailProfile } = await admin.from("profiles").select("id").eq("email", email).maybeSingle();
     if (existingEmailProfile) return json({ error: "An account with that email already exists." }, 409);
@@ -156,18 +166,16 @@ Deno.serve(async (request) => {
       return json({ error: "The student account could not be completed." }, 400);
     }
 
-    if (classId) {
-      const { error: enrollmentError } = await admin.from("class_students").insert({
-        class_id: classId,
-        student_id: studentId,
-        status: "active",
-        joined_at: new Date().toISOString(),
-      });
-      if (enrollmentError) {
-        await admin.from("profiles").delete().eq("id", studentId);
-        await admin.auth.admin.deleteUser(studentId);
-        return json({ error: "The account was created but could not be enrolled in that class." }, 400);
-      }
+    const { error: enrollmentError } = await admin.from("class_students").insert({
+      class_id: classId,
+      student_id: studentId,
+      status: "active",
+      joined_at: new Date().toISOString(),
+    });
+    if (enrollmentError) {
+      await admin.from("profiles").delete().eq("id", studentId);
+      await admin.auth.admin.deleteUser(studentId);
+      return json({ error: "The account was created but could not be enrolled in that class." }, 400);
     }
 
     return json({ student: { id: studentId, full_name: fullName, email } }, 201);
