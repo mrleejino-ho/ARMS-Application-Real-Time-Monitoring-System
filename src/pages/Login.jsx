@@ -65,7 +65,7 @@ export default function Login() {
         email,
         password,
         options: {
-          data: { full_name: fullName.trim() },
+          data: { full_name: fullName.trim(), role: "teacher" },
         },
       });
       if (signUpError) throw signUpError;
